@@ -16,6 +16,7 @@ import { useUsers } from '../features/users/useUsers';
 import { RichTextEditor } from '../components/ui/RichTextEditor';
 import { htmlToPlainText, normalizeNotes } from '../lib/richText';
 import { toTimeInput, formatTimeRange } from '../lib/eventTime';
+import { useSeenEvents } from '../lib/seenEvents';
 
 function copyEventLink(eventId: string) {
   const url = `${window.location.origin}/events?id=${eventId}`;
@@ -282,7 +283,8 @@ function mapFromUiStatus(ui: UiStatus): { status: EventRow['status']; booked: bo
 }
 
 export function EventsPage() {
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
+  const { isUnseen, markSeen } = useSeenEvents(profile?.id ?? user?.id);
   const isAdmin = profile?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
   const { data, isLoading, error } = useEvents();
@@ -516,6 +518,14 @@ export function EventsPage() {
   const selectedEvent: EventRow | undefined = events.find(
     (e) => e.id === effectiveSelectedId,
   );
+  // Geöffnetes Event gilt als gesehen (auch nach eigenen Änderungen)
+  useEffect(() => {
+    if (selectedEvent) markSeen(selectedEvent);
+  }, [selectedEvent?.id, selectedEvent?.updated_at, selectedEvent?.created_at, markSeen]);
+  const pastHasUnseen = pastEvents.some(
+    (e) => e.id !== selectedEvent?.id && isUnseen(e),
+  );
+
   // Uhrzeit-Felder nur anzeigen, wenn die Datenbank die Spalten start_time/end_time hat
   const timesSupported = Boolean(selectedEvent && 'start_time' in selectedEvent);
 
@@ -980,6 +990,7 @@ export function EventsPage() {
 
   function renderEventRow(event: EventRow) {
     const isSelected = selectedEvent?.id === event.id;
+    const hasUpdate = !isSelected && isUnseen(event);
     const uiStatus = mapToUiStatus(event.status, event.booked);
 
     let statusLabel = '';
@@ -1039,11 +1050,21 @@ export function EventsPage() {
         </div>
         <div className="flex-1">
           <div
-            className={`font-medium ${
+            className={`flex items-center gap-1.5 font-medium ${
               isSelected ? 'text-white' : 'text-slate-900'
             }`}
           >
-            {event.title}
+            {hasUpdate && (
+              <span
+                className="relative inline-flex h-2.5 w-2.5 shrink-0"
+                title="Neu oder aktualisiert seit deinem letzten Besuch"
+                aria-label="Neu oder aktualisiert"
+              >
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+              </span>
+            )}
+            <span>{event.title}</span>
           </div>
           <div
             className={`text-xs ${
@@ -1243,7 +1264,15 @@ export function EventsPage() {
                   aria-expanded={showPastEvents || selectedIsPast}
                   className="flex w-full items-center justify-between bg-slate-50 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-100"
                 >
-                  <span>Vergangene Events ({pastEvents.length})</span>
+                  <span className="flex items-center gap-1.5">
+                    Vergangene Events ({pastEvents.length})
+                    {pastHasUnseen && !(showPastEvents || selectedIsPast) && (
+                      <span
+                        className="inline-flex h-2 w-2 rounded-full bg-red-500"
+                        title="Enthält neue oder aktualisierte Events"
+                      />
+                    )}
+                  </span>
                   <svg
                     className={`h-4 w-4 transition-transform ${showPastEvents || selectedIsPast ? 'rotate-180' : ''}`}
                     viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
