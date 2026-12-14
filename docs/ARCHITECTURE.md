@@ -57,7 +57,7 @@ EventHub ist eine Cloud-native Webanwendung zur Verwaltung externer Veranstaltun
 
 ## Kommunikation & Flows (vereinfacht)
 
-- **Login**: Frontend → Supabase Auth → JWT → Speicherung in `sessionStorage` → Nutzung im Supabase-Client / bei API-Calls.
+- **Login**: Frontend → Supabase Auth → JWT → Speicherung in `localStorage` (gilt in allen Tabs; bis 12/2026 `sessionStorage`) → Nutzung im Supabase-Client / bei API-Calls.
 - **Event-CRUD**: Frontend → Supabase-Client (direkte Tabellenzugriffe mit RLS) oder → Serverless Function (für komplexere Operationen).
 - **CSV-Import/-Export**: Frontend lädt Dateien hoch / triggert Export → Function (Node.js mit PapaParse) → DB.
 - **Kostenübersicht**: Frontend → Function `GET /events/summary` → Aggregations-Query auf Basis des `events`-Schemas.
