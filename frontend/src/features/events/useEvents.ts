@@ -36,6 +36,9 @@ export interface EventRow {
   /** Nur vorhanden, wenn die Spalten start_time/end_time in der Datenbank angelegt sind. */
   start_time?: string | null;
   end_time?: string | null;
+  /** Änderungszeitpunkte (für die Markierung „neu/aktualisiert“ in der Liste). */
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export function useEvents() {
@@ -75,8 +78,17 @@ export function useEvents() {
       const load = (columns: string[]) =>
         supabase.from('events').select(columns.join(', ')).order('start_date', { ascending: true });
 
-      // Uhrzeiten mitladen; falls die Spalten noch fehlen, ohne sie weitermachen
-      let { data, error } = await load([...baseColumns, 'start_time', 'end_time']);
+      // Uhrzeiten und Änderungszeitpunkte mitladen; falls Spalten fehlen, schrittweise ohne sie
+      let { data, error } = await load([
+        ...baseColumns,
+        'start_time',
+        'end_time',
+        'created_at',
+        'updated_at',
+      ]);
+      if (isMissingColumnError(error)) {
+        ({ data, error } = await load([...baseColumns, 'start_time', 'end_time']));
+      }
       if (isMissingColumnError(error)) {
         ({ data, error } = await load(baseColumns));
       }
