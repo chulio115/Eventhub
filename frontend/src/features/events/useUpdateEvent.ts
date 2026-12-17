@@ -33,6 +33,7 @@ export interface UpdateEventInput {
   contact_phone: string | null;
   start_time?: string | null;
   end_time?: string | null;
+  prev_colleagues?: string[];
 }
 
 export function useUpdateEvent() {

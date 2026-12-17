@@ -31,9 +31,12 @@ export function useDuplicateEvent() {
   return useMutation({
     mutationFn: async (event: EventRow) => {
       // Alles übernehmen, nur Datum (+1 Jahr), Titel-Jahr und Status anpassen
-      const { id: _id, ...rest } = event;
+      // Änderungszeitpunkte nicht kopieren (sonst fehlt der rote Punkt beim neuen Event)
+      const { id: _id, created_at: _c, updated_at: _u, prev_colleagues: _p, ...rest } = event;
       const payload = {
         ...rest,
+        // Wer beim Original dabei war, erscheint beim neuen Event grau als Vorjahr
+        ...('prev_colleagues' in event ? { prev_colleagues: event.colleagues ?? [] } : {}),
         title: nextYearTitle(event),
         start_date: shiftDateOneYear(event.start_date),
         end_date: shiftDateOneYear(event.end_date),

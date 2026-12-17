@@ -39,6 +39,8 @@ export interface EventRow {
   /** Änderungszeitpunkte (für die Markierung „neu/aktualisiert“ in der Liste). */
   created_at?: string | null;
   updated_at?: string | null;
+  /** Kolleg:innen, die im Vorjahr dabei waren (nur Anzeige, grau). Nur vorhanden, wenn die Spalte existiert. */
+  prev_colleagues?: string[] | null;
 }
 
 export function useEvents() {
@@ -97,7 +99,23 @@ export function useEvents() {
         throw error as Error;
       }
 
-      return (data ?? []) as unknown as EventRow[];
+      const rows = (data ?? []) as unknown as EventRow[];
+
+      // Vorjahres-Kolleg:innen separat laden; fehlt die Spalte, einfach ohne weitermachen
+      const prev = await supabase.from('events').select('id, prev_colleagues');
+      if (!prev.error && prev.data) {
+        const byId = new Map(
+          (prev.data as unknown as { id: string; prev_colleagues: string[] | null }[]).map((r) => [
+            r.id,
+            r.prev_colleagues ?? [],
+          ]),
+        );
+        rows.forEach((r) => {
+          r.prev_colleagues = byId.get(r.id) ?? [];
+        });
+      }
+
+      return rows;
     },
   });
 }
