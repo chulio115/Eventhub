@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useEventCosts, type EventCostRow } from '../features/events/useEventCosts';
 import { downloadCSV, formatDateForExport, formatCurrencyForExport, downloadCostReportPDF, type CostReportData } from '../lib/exportUtils';
 import { MultiSelect } from '../components/ui/MultiSelect';
+import { AssociationOverview } from '../features/events/AssociationOverview';
 
 function formatEuro(value: number | null | undefined): string {
   const numeric = typeof value === 'number' ? value : 0;
@@ -796,6 +797,9 @@ export function CostsPage() {
           </div>
         </div>
       </div>
+
+      {/* Nach Verband: gemeinsame Veranstaltungen und Doppelungen */}
+      <AssociationOverview rows={filteredRows} onSelect={setSelectedEvent} />
 
       {/* Hinweis */}
       <p className="text-xs text-slate-500">
