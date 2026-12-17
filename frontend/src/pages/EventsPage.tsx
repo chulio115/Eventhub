@@ -348,6 +348,7 @@ export function EventsPage() {
   const [draftStartTime, setDraftStartTime] = useState('');
   const [draftEndTime, setDraftEndTime] = useState('');
   const [draftColleagues, setDraftColleagues] = useState('');
+  const [draftPrevColleagues, setDraftPrevColleagues] = useState('');
   const [draftTags, setDraftTags] = useState('');
   const [draftCostType, setDraftCostType] = useState<EventRow['cost_type']>('participant');
   const [draftCostValue, setDraftCostValue] = useState('');
@@ -518,10 +519,12 @@ export function EventsPage() {
   const selectedEvent: EventRow | undefined = events.find(
     (e) => e.id === effectiveSelectedId,
   );
-  // Geöffnetes Event gilt als gesehen (auch nach eigenen Änderungen)
+  // Geöffnetes Event gilt als gesehen (auch nach eigenen Änderungen) – aber nur, wenn es
+  // bewusst ausgewählt wurde, nicht wenn die Liste automatisch das erste Event vorauswählt
+  const userSelected = Boolean(selectedId && selectedId === effectiveSelectedId);
   useEffect(() => {
-    if (selectedEvent) markSeen(selectedEvent);
-  }, [selectedEvent?.id, selectedEvent?.updated_at, selectedEvent?.created_at, markSeen]);
+    if (selectedEvent && userSelected) markSeen(selectedEvent);
+  }, [selectedEvent?.id, selectedEvent?.updated_at, selectedEvent?.created_at, userSelected, markSeen]);
   const pastHasUnseen = pastEvents.some(
     (e) => e.id !== selectedEvent?.id && isUnseen(e),
   );
@@ -560,6 +563,13 @@ export function EventsPage() {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+
+  const normalizedDraftPrevColleagues = draftPrevColleagues
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // Vorjahres-Feld nur, wenn die Datenbank die Spalte prev_colleagues hat
+  const prevColleaguesSupported = Boolean(selectedEvent && 'prev_colleagues' in selectedEvent);
 
   const normalizedDraftTags = draftTags
     .split(',')
@@ -606,6 +616,9 @@ export function EventsPage() {
         draftContactPhone.trim() !== (selectedEvent.contact_phone ?? '') ||
         JSON.stringify(normalizedDraftColleagues) !==
           JSON.stringify(selectedEvent.colleagues || []) ||
+        (prevColleaguesSupported &&
+          JSON.stringify(normalizedDraftPrevColleagues) !==
+            JSON.stringify(selectedEvent.prev_colleagues || [])) ||
         JSON.stringify(normalizedDraftTags) !== JSON.stringify(selectedEvent.tags || []) ||
         JSON.stringify(normalizedDraftAttachments) !==
           JSON.stringify(selectedEvent.attachments || [])
@@ -624,6 +637,7 @@ export function EventsPage() {
       setDraftStartTime('');
       setDraftEndTime('');
       setDraftColleagues('');
+      setDraftPrevColleagues('');
       setDraftTags('');
       setDraftCostType('participant');
       setDraftCostValue('');
@@ -655,6 +669,7 @@ export function EventsPage() {
     setDraftStartTime(toTimeInput(selectedEvent.start_time));
     setDraftEndTime(toTimeInput(selectedEvent.end_time));
     setDraftColleagues((selectedEvent.colleagues || []).join(', '));
+    setDraftPrevColleagues((selectedEvent.prev_colleagues || []).join(', '));
     setDraftTags((selectedEvent.tags || []).join(', '));
     setDraftCostType(selectedEvent.cost_type);
     setDraftCostValue(String(selectedEvent.cost_value ?? ''));
@@ -812,6 +827,9 @@ export function EventsPage() {
     // Teilnehmer & Social: Kolleg:innen, LinkedIn-Plan, Website-Status
     if (
       JSON.stringify(colleaguesArray) !== JSON.stringify(prevColleagues) ||
+      (prevColleaguesSupported &&
+        JSON.stringify(normalizedDraftPrevColleagues) !==
+          JSON.stringify(selectedEvent.prev_colleagues || [])) ||
       linkedinPlanned !== selectedEvent.linkedin_plan ||
       linkedinNoteTrimmed !== (selectedEvent.linkedin_note ?? '') ||
       draftPublicationStatus !== selectedEvent.publication_status
@@ -904,6 +922,7 @@ export function EventsPage() {
         status: nextStatus,
         booked: nextBooked,
         colleagues: colleaguesArray,
+        ...(prevColleaguesSupported ? { prev_colleagues: normalizedDraftPrevColleagues } : {}),
         tags: tagsArray,
         cost_type: draftCostType,
         cost_value: costNumeric,
@@ -990,7 +1009,7 @@ export function EventsPage() {
 
   function renderEventRow(event: EventRow) {
     const isSelected = selectedEvent?.id === event.id;
-    const hasUpdate = !isSelected && isUnseen(event);
+    const hasUpdate = (!isSelected || !userSelected) && isUnseen(event);
     const uiStatus = mapToUiStatus(event.status, event.booked);
 
     let statusLabel = '';
@@ -1025,6 +1044,7 @@ export function EventsPage() {
     const metaLine = [colleaguesLabel, event.city, event.organizer]
       .filter(Boolean)
       .join(' · ');
+    const prevColleaguesLabel = (event.prev_colleagues || []).join(', ');
 
     const dateLabel = formatDate(event.start_date) || 'kein Datum';
     const cityLabel = event.city ?? '';
@@ -1073,6 +1093,14 @@ export function EventsPage() {
           >
             {metaLine}
           </div>
+          {prevColleaguesLabel && (
+            <div
+              className="text-[11px] italic text-slate-400"
+              title="Kolleg:innen, die im Vorjahr dabei waren"
+            >
+              Vorjahr: {prevColleaguesLabel}
+            </div>
+          )}
         </div>
         {statusLabel && (
           <span
@@ -1585,6 +1613,17 @@ export function EventsPage() {
                             onChange={(e) => setDraftColleagues(e.target.value)}
                             placeholder="z. B. Yannik, Daniel"
                           />
+                          {prevColleaguesSupported && (
+                            <div className="mt-1.5">
+                              <label className="mb-0.5 block text-[11px] text-slate-400">Im Vorjahr dabei</label>
+                              <Input
+                                value={draftPrevColleagues}
+                                onChange={(e) => setDraftPrevColleagues(e.target.value)}
+                                placeholder="z. B. Yannik, Daniel"
+                                className="italic text-slate-400"
+                              />
+                            </div>
+                          )}
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] text-slate-500">LinkedIn-Post</label>
