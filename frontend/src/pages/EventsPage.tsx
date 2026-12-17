@@ -284,7 +284,7 @@ function mapFromUiStatus(ui: UiStatus): { status: EventRow['status']; booked: bo
 
 export function EventsPage() {
   const { profile, user } = useAuth();
-  const { isUnseen, markSeen } = useSeenEvents(profile?.id ?? user?.id);
+  const { isUnseen, unseenKind, markSeen } = useSeenEvents(profile?.id ?? user?.id);
   const isAdmin = profile?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
   const { data, isLoading, error } = useEvents();
@@ -1009,7 +1009,7 @@ export function EventsPage() {
 
   function renderEventRow(event: EventRow) {
     const isSelected = selectedEvent?.id === event.id;
-    const hasUpdate = (!isSelected || !userSelected) && isUnseen(event);
+    const updateKind = !isSelected || !userSelected ? unseenKind(event) : null;
     const uiStatus = mapToUiStatus(event.status, event.booked);
 
     let statusLabel = '';
@@ -1074,14 +1074,19 @@ export function EventsPage() {
               isSelected ? 'text-white' : 'text-slate-900'
             }`}
           >
-            {hasUpdate && (
+            {updateKind && (
               <span
-                className="relative inline-flex h-2.5 w-2.5 shrink-0"
-                title="Neu oder aktualisiert seit deinem letzten Besuch"
-                aria-label="Neu oder aktualisiert"
+                className="relative inline-flex shrink-0"
+                title={
+                  updateKind === 'new'
+                    ? 'Neu seit deinem letzten Besuch'
+                    : 'Geändert seit deinem letzten Besuch'
+                }
               >
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+                <span className="absolute inset-0 animate-ping rounded-full bg-red-400 opacity-60" />
+                <span className="relative inline-flex items-center rounded-full bg-red-500 px-1.5 py-px text-[10px] font-semibold uppercase leading-4 tracking-wide text-white">
+                  {updateKind === 'new' ? 'Neu' : 'Geändert'}
+                </span>
               </span>
             )}
             <span>{event.title}</span>
@@ -1296,9 +1301,11 @@ export function EventsPage() {
                     Vergangene Events ({pastEvents.length})
                     {pastHasUnseen && !(showPastEvents || selectedIsPast) && (
                       <span
-                        className="inline-flex h-2 w-2 rounded-full bg-red-500"
-                        title="Enthält neue oder aktualisierte Events"
-                      />
+                        className="inline-flex items-center rounded-full bg-red-500 px-1.5 py-px text-[9px] font-semibold uppercase leading-4 tracking-wide text-white"
+                        title="Enthält neue oder geänderte Events"
+                      >
+                        Neu
+                      </span>
                     )}
                   </span>
                   <svg
