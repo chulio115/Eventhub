@@ -72,6 +72,20 @@ export function useSeenEvents(userKey: string | null | undefined) {
     [state],
   );
 
+  /** 'new' = seit dem letzten Besuch neu angelegt, 'updated' = bekanntes Event geändert, null = nichts Neues */
+  const unseenKind = useCallback(
+    (event: ChangeInfo): 'new' | 'updated' | null => {
+      const ts = changedAt(event);
+      if (!ts) return null;
+      const seenTs = state.seen[event.id] ?? state.baseline;
+      if (ts <= seenTs) return null;
+      const created = event.created_at ? Date.parse(event.created_at) : NaN;
+      if (!(event.id in state.seen) && !Number.isNaN(created) && created > state.baseline) return 'new';
+      return 'updated';
+    },
+    [state],
+  );
+
   const markSeen = useCallback(
     (event: ChangeInfo) => {
       const ts = changedAt(event);
@@ -87,5 +101,5 @@ export function useSeenEvents(userKey: string | null | undefined) {
     [key],
   );
 
-  return { isUnseen, markSeen };
+  return { isUnseen, unseenKind, markSeen };
 }
